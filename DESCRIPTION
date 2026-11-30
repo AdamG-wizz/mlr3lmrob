@@ -16,7 +16,16 @@ Imports:
     robustbase,
     stats
 Suggests:
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    mlr3learners,
+    mlr3tuning,
+    kknn,
+    glmnet,
+    ggplot2,
+    lgr,
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 URL: https://github.com/AdamG-wizz/mlr3lmrob
 BugReports: https://github.com/AdamG-wizz/mlr3lmrob/issues

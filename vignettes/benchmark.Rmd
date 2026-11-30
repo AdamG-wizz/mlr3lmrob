@@ -1,0 +1,319 @@
+---
+title: "Robust Linear Regression: Benchmark"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 3
+    css: benchmark.css
+vignette: >
+  %\VignetteIndexEntry{Robust Linear Regression: Benchmark}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  comment = NA,
+  fig.align = "center",
+  fig.width = 9,
+  fig.height = 5
+)
+
+library(mlr3lmrob)
+library(mlr3learners)
+
+set.seed(2026)
+outer_folds <- 5L
+inner_folds <- 3L
+maximum_neighbors <- 30L
+
+# Keep package progress logs out of the published vignette.
+lgr::get_logger("mlr3")$set_threshold("warn")
+lgr::get_logger("bbotk")$set_threshold("warn")
+
+# Consistent plot styling: distinct panels and readable facet headings.
+benchmark_plot_theme <- ggplot2::theme(
+  panel.border = ggplot2::element_rect(
+    color = "#cbd5e1", fill = NA, linewidth = 0.8
+  ),
+  panel.spacing.x = grid::unit(1.3, "lines"),
+  strip.background = ggplot2::element_rect(
+    fill = "#edf3f9", color = "#cbd5e1", linewidth = 0.8
+  ),
+  strip.text.x = ggplot2::element_text(
+    color = "#142b43", face = "bold", size = 12,
+    margin = ggplot2::margin(7, 0, 7, 0)
+  ),
+  axis.text = ggplot2::element_text(size = 11, color = "#475569"),
+  axis.title.x = ggplot2::element_text(
+    size = 12, margin = ggplot2::margin(t = 10)
+  ),
+  plot.margin = ggplot2::margin(14, 14, 14, 14)
+)
+```
+
+## Overview
+
+**Goal.** Evaluate `LearnerRegrLmrob`, a robust linear regression learner
+implemented with `robustbase::lmrob()`, against three alternatives on two
+regression datasets. Lower mean squared error (MSE) means better predictions.
+
+We use **five-fold cross-validation** for evaluation. A **three-fold inner
+cross-validation** tunes the number of nearest neighbors, trying integers
+from 1 to 30. All comparisons use held-out predictions.
+
+## Data and methods
+
+```{r tasks}
+airquality_data <- stats::na.omit(datasets::airquality)
+
+iris_numeric <- datasets::iris[c(
+  "Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width"
+)]
+
+regression_tasks <- list(
+  mlr3::as_task_regr(
+    airquality_data, target = "Ozone", id = "airquality"
+  ),
+  mlr3::as_task_regr(
+    iris_numeric, target = "Sepal.Length", id = "iris"
+  )
+)
+
+task_summary <- data.frame(
+  Dataset = c("airquality", "iris"),
+  Observations = c(111L, 150L),
+  Features = c(5L, 3L),
+  Target = c("Ozone", "Sepal.Length")
+)
+knitr::kable(
+  task_summary,
+  row.names = FALSE,
+  align = c("l", "r", "r", "l"),
+  caption = "Regression datasets"
+)
+```
+
+| Learner | Purpose |
+|:--|:--|
+| **Robust LMROB** (`regr.lmrob`) | Proposed robust linear regression learner |
+| Featureless (`regr.featureless`) | Baseline predicting without features |
+| CV Glmnet (`regr.cv_glmnet`) | Regularized linear regression |
+| Tuned KNN (`regr.kknn.tuned`) | Nearest neighbors, tuned inside each training fold |
+
+```{r learners}
+neighbor_search_space <- paradox::ps(
+  k = paradox::p_int(lower = 1L, upper = maximum_neighbors)
+)
+
+tuned_neighbors <- mlr3tuning::auto_tuner(
+  tuner = mlr3tuning::tnr(
+    "grid_search", resolution = maximum_neighbors
+  ),
+  learner = mlr3::lrn("regr.kknn"),
+  resampling = mlr3::rsmp("cv", folds = inner_folds),
+  measure = mlr3::msr("regr.mse"),
+  search_space = neighbor_search_space,
+  term_evals = maximum_neighbors,
+  id = "regr.kknn.tuned"
+)
+
+regression_learners <- list(
+  LearnerRegrLmrob$new(),
+  mlr3::lrn("regr.featureless"),
+  mlr3::lrn("regr.cv_glmnet"),
+  tuned_neighbors
+)
+```
+
+## Benchmark design
+
+The four learners are evaluated on the same two datasets and five outer
+folds, giving **40 held-out fold scores** in total.
+
+```{r benchmark}
+benchmark_design <- mlr3::benchmark_grid(
+  tasks = regression_tasks,
+  learners = regression_learners,
+  resamplings = mlr3::rsmp("cv", folds = outer_folds)
+)
+
+benchmark_result <- mlr3::benchmark(benchmark_design)
+score_data <- benchmark_result$score(mlr3::msr("regr.mse"))
+
+plot_data <- data.frame(
+  dataset = score_data$task_id,
+  algorithm = score_data$learner_id,
+  fold = score_data$iteration,
+  error = score_data$regr.mse
+)
+
+algorithm_labels <- c(
+  "regr.lmrob" = "Robust LMROB",
+  "regr.featureless" = "Featureless",
+  "regr.cv_glmnet" = "CV Glmnet",
+  "regr.kknn.tuned" = "Tuned KNN"
+)
+
+plot_data$algorithm <- factor(
+  plot_data$algorithm,
+  levels = names(algorithm_labels),
+  labels = unname(algorithm_labels)
+)
+
+stopifnot(nrow(plot_data) == 40L)
+```
+
+## Prediction error for every fold
+
+Each dot represents the **MSE on one held-out fold**. The horizontal
+axis is the prediction error; the vertical axis is the learner. Each
+dataset appears in its own panel, as required by the benchmark protocol.
+
+```{r fold-error-plot, fig.cap="Figure 1. Five outer cross-validation errors per learner and dataset."}
+fold_plot <- ggplot2::ggplot(
+  plot_data,
+  ggplot2::aes(x = error, y = algorithm, color = algorithm)
+) +
+  ggplot2::geom_point(size = 2.7, alpha = 0.85) +
+  ggplot2::facet_grid(cols = ggplot2::vars(dataset), scales = "free_x") +
+  ggplot2::labs(
+    x = "Held-out prediction error (MSE)",
+    y = NULL
+  ) +
+  ggplot2::theme_minimal(base_size = 13) +
+  ggplot2::theme(
+    legend.position = "none",
+    panel.grid.minor = ggplot2::element_blank()
+  ) +
+  benchmark_plot_theme
+print(fold_plot)
+```
+
+## Average predictive performance
+
+The next graph summarizes the five scores for each combination. Mean
+MSE is used to compare the overall predictive performance of learners.
+
+```{r mean-errors}
+mean_errors <- stats::aggregate(
+  error ~ dataset + algorithm,
+  data = plot_data,
+  FUN = mean
+)
+
+mean_errors <- mean_errors[order(
+  mean_errors$dataset, mean_errors$error
+), ]
+
+summary_table <- mean_errors
+names(summary_table) <- c("Dataset", "Learner", "Mean MSE")
+knitr::kable(
+  summary_table,
+  digits = 3,
+  row.names = FALSE,
+  align = c("l", "l", "r"),
+  caption = "Mean test-fold MSE (lower is better)"
+)
+```
+
+```{r mean-error-plot, fig.cap="Figure 2. Mean cross-validation MSE, shown on separate scales for the datasets."}
+mean_plot <- ggplot2::ggplot(
+  mean_errors,
+  ggplot2::aes(x = error, y = algorithm, fill = algorithm)
+) +
+  ggplot2::geom_col(width = 0.65) +
+  ggplot2::facet_grid(cols = ggplot2::vars(dataset), scales = "free_x") +
+  ggplot2::labs(x = "Mean held-out MSE", y = NULL) +
+  ggplot2::theme_minimal(base_size = 13) +
+  ggplot2::theme(
+    legend.position = "none",
+    panel.grid.minor = ggplot2::element_blank()
+  ) +
+  benchmark_plot_theme
+print(mean_plot)
+```
+
+## Stability across folds
+
+This plot reveals whether the performance is consistent across the five
+held-out splits. Each box summarizes five fold errors, so it should be
+interpreted as a descriptive visualization rather than strong evidence
+of statistical significance.
+
+```{r error-distribution, fig.cap="Figure 3. Distribution of held-out fold errors, with all individual scores shown."}
+distribution_plot <- ggplot2::ggplot(
+  plot_data,
+  ggplot2::aes(x = error, y = algorithm, fill = algorithm)
+) +
+  ggplot2::geom_boxplot(
+    orientation = "y",
+    width = 0.55,
+    alpha = 0.5,
+    outlier.shape = NA
+  ) +
+  ggplot2::geom_point(
+    size = 1.8,
+    alpha = 0.8,
+    position = ggplot2::position_jitter(width = 0, height = 0.1)
+  ) +
+  ggplot2::facet_grid(cols = ggplot2::vars(dataset), scales = "free_x") +
+  ggplot2::labs(x = "Held-out MSE", y = NULL) +
+  ggplot2::theme_minimal(base_size = 12) +
+  ggplot2::theme(
+    legend.position = "none",
+    panel.grid.minor = ggplot2::element_blank()
+  ) +
+  benchmark_plot_theme
+print(distribution_plot)
+```
+
+## Discussion
+
+```{r discussion-computations, include=FALSE}
+get_mse <- function(dataset_name, learner_name) {
+  mean_errors$error[
+    mean_errors$dataset == dataset_name &
+      as.character(mean_errors$algorithm) == learner_name
+  ]
+}
+```
+
+### Does the robust learner learn something non-trivial?
+
+**Yes.** On `airquality`, robust LMROB achieves mean MSE
+**`r sprintf("%.2f", get_mse("airquality", "Robust LMROB"))`** versus
+**`r sprintf("%.2f", get_mse("airquality", "Featureless"))`** for the
+featureless baseline. On `iris`, the corresponding errors are
+**`r sprintf("%.4f", get_mse("iris", "Robust LMROB"))`** and
+**`r sprintf("%.4f", get_mse("iris", "Featureless"))`**.
+
+In both datasets, using the features improves predictive accuracy over
+ignoring them, showing that the learner captures useful relationships.
+
+### Is robust regression competitive with linear regression and KNN?
+
+On `airquality`, the mean errors are
+**`r sprintf("%.2f", get_mse("airquality", "Tuned KNN"))`** for tuned KNN,
+**`r sprintf("%.2f", get_mse("airquality", "Robust LMROB"))`** for robust LMROB,
+and **`r sprintf("%.2f", get_mse("airquality", "CV Glmnet"))`** for CV Glmnet.
+
+On `iris`, the mean errors are
+**`r sprintf("%.4f", get_mse("iris", "Robust LMROB"))`** for robust LMROB,
+**`r sprintf("%.4f", get_mse("iris", "CV Glmnet"))`** for CV Glmnet,
+and **`r sprintf("%.4f", get_mse("iris", "Tuned KNN"))`** for tuned KNN.
+
+Robust regression is competitive, but no method is guaranteed to
+outperform the others on every dataset. The numerical comparisons are
+specific to these datasets and cross-validation splits.
+
+## Reproducibility
+
+This vignette is generated from `vignettes/benchmark.Rmd`. The complete
+code for creating the tasks, learners, benchmark, and plots is available
+in that source file. The benchmark uses `set.seed(2026)` and the
+following evaluation design: five outer folds, three inner folds for
+KNN tuning, and candidate values of `k` from 1 to 30.
