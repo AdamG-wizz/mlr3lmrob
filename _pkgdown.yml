@@ -1,0 +1,21 @@
+
+url: https://mlr3lmrob.netlify.app/
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [reference, articles]
+    right: [search, github]
+  components:
+    articles:
+      text: Benchmark
+      menu:
+        - text: Benchmark comparison
+          href: articles/benchmark.html
+
+articles:
+  - title: Benchmark
+    contents:
+      - benchmark

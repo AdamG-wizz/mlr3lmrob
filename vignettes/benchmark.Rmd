@@ -18,8 +18,9 @@ knitr::opts_chunk$set(
   warning = FALSE,
   comment = NA,
   fig.align = "center",
-  fig.width = 9,
-  fig.height = 5
+  fig.width = 13,
+  fig.height = 6,
+  out.width = "100%"
 )
 
 library(mlr3lmrob)
@@ -89,6 +90,7 @@ task_summary <- data.frame(
   Features = c(5L, 3L),
   Target = c("Ozone", "Sepal.Length")
 )
+
 knitr::kable(
   task_summary,
   row.names = FALSE,
@@ -173,13 +175,16 @@ Each dot represents the **MSE on one held-out fold**. The horizontal
 axis is the prediction error; the vertical axis is the learner. Each
 dataset appears in its own panel, as required by the benchmark protocol.
 
-```{r fold-error-plot, fig.cap="Figure 1. Five outer cross-validation errors per learner and dataset."}
+```{r fold-error-plot, fig.width=13, fig.height=6, out.width="100%", fig.cap="Figure 1. Five outer cross-validation errors per learner and dataset."}
 fold_plot <- ggplot2::ggplot(
   plot_data,
   ggplot2::aes(x = error, y = algorithm, color = algorithm)
 ) +
   ggplot2::geom_point(size = 2.7, alpha = 0.85) +
-  ggplot2::facet_grid(cols = ggplot2::vars(dataset), scales = "free_x") +
+  ggplot2::facet_grid(
+    cols = ggplot2::vars(dataset),
+    scales = "free_x"
+  ) +
   ggplot2::labs(
     x = "Held-out prediction error (MSE)",
     y = NULL
@@ -190,6 +195,7 @@ fold_plot <- ggplot2::ggplot(
     panel.grid.minor = ggplot2::element_blank()
   ) +
   benchmark_plot_theme
+
 print(fold_plot)
 ```
 
@@ -211,6 +217,7 @@ mean_errors <- mean_errors[order(
 
 summary_table <- mean_errors
 names(summary_table) <- c("Dataset", "Learner", "Mean MSE")
+
 knitr::kable(
   summary_table,
   digits = 3,
@@ -220,20 +227,27 @@ knitr::kable(
 )
 ```
 
-```{r mean-error-plot, fig.cap="Figure 2. Mean cross-validation MSE, shown on separate scales for the datasets."}
+```{r mean-error-plot, fig.width=13, fig.height=6, out.width="100%", fig.cap="Figure 2. Mean cross-validation MSE, shown on separate scales for the datasets."}
 mean_plot <- ggplot2::ggplot(
   mean_errors,
   ggplot2::aes(x = error, y = algorithm, fill = algorithm)
 ) +
   ggplot2::geom_col(width = 0.65) +
-  ggplot2::facet_grid(cols = ggplot2::vars(dataset), scales = "free_x") +
-  ggplot2::labs(x = "Mean held-out MSE", y = NULL) +
+  ggplot2::facet_grid(
+    cols = ggplot2::vars(dataset),
+    scales = "free_x"
+  ) +
+  ggplot2::labs(
+    x = "Mean held-out MSE",
+    y = NULL
+  ) +
   ggplot2::theme_minimal(base_size = 13) +
   ggplot2::theme(
     legend.position = "none",
     panel.grid.minor = ggplot2::element_blank()
   ) +
   benchmark_plot_theme
+
 print(mean_plot)
 ```
 
@@ -244,7 +258,7 @@ held-out splits. Each box summarizes five fold errors, so it should be
 interpreted as a descriptive visualization rather than strong evidence
 of statistical significance.
 
-```{r error-distribution, fig.cap="Figure 3. Distribution of held-out fold errors, with all individual scores shown."}
+```{r error-distribution, fig.width=13, fig.height=6.5, out.width="100%", fig.cap="Figure 3. Distribution of held-out fold errors, with all individual scores shown."}
 distribution_plot <- ggplot2::ggplot(
   plot_data,
   ggplot2::aes(x = error, y = algorithm, fill = algorithm)
@@ -258,16 +272,26 @@ distribution_plot <- ggplot2::ggplot(
   ggplot2::geom_point(
     size = 1.8,
     alpha = 0.8,
-    position = ggplot2::position_jitter(width = 0, height = 0.1)
+    position = ggplot2::position_jitter(
+      width = 0,
+      height = 0.1
+    )
   ) +
-  ggplot2::facet_grid(cols = ggplot2::vars(dataset), scales = "free_x") +
-  ggplot2::labs(x = "Held-out MSE", y = NULL) +
+  ggplot2::facet_grid(
+    cols = ggplot2::vars(dataset),
+    scales = "free_x"
+  ) +
+  ggplot2::labs(
+    x = "Held-out MSE",
+    y = NULL
+  ) +
   ggplot2::theme_minimal(base_size = 12) +
   ggplot2::theme(
     legend.position = "none",
     panel.grid.minor = ggplot2::element_blank()
   ) +
   benchmark_plot_theme
+
 print(distribution_plot)
 ```
 

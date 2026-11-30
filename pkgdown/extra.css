@@ -1,0 +1,108 @@
+
+/* ==========================================================
+   mlr3lmrob - pkgdown documentation styling
+   ========================================================== */
+
+/* ----------------------------------------------------------
+   1. General page width
+   ---------------------------------------------------------- */
+
+/*
+   Widen the website without overriding Bootstrap's
+   main-content and sidebar column widths.
+
+   This preserves the normal pkgdown navigation layout.
+*/
+
+@media (min-width: 1200px) {
+  body.template-article > .container {
+    max-width: 1500px;
+  }
+}
+
+/* ----------------------------------------------------------
+   2. Article content
+   ---------------------------------------------------------- */
+
+.template-article main {
+  min-width: 0;
+}
+
+/* ----------------------------------------------------------
+   3. Figures and charts
+   ---------------------------------------------------------- */
+
+.template-article main img {
+  max-width: 100%;
+  height: auto;
+}
+
+.template-article main figure,
+.template-article main .figure,
+.template-article main .cell-output-display {
+  max-width: 100%;
+  margin-top: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.template-article main figure img,
+.template-article main .figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ----------------------------------------------------------
+   4. Tables
+   ---------------------------------------------------------- */
+
+.template-article main table {
+  width: 100%;
+  font-size: 0.95rem;
+  border-collapse: collapse;
+}
+
+.template-article main th,
+.template-article main td {
+  padding: 0.65rem 0.85rem;
+  vertical-align: middle;
+}
+
+.template-article main th {
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------
+   5. Table of contents
+   ---------------------------------------------------------- */
+
+/*
+   Keep pkgdown's original sidebar layout.
+
+   Avoid forcing custom widths or positions on the
+   aside element. pkgdown handles its navigation
+   and responsive behavior.
+*/
+
+@media (min-width: 992px) {
+  .template-article aside {
+    align-self: flex-start;
+  }
+}
+
+/* ----------------------------------------------------------
+   6. Smaller screens
+   ---------------------------------------------------------- */
+
+@media (max-width: 991.98px) {
+  .template-article main img {
+    width: auto;
+    max-width: 100%;
+  }
+
+  .template-article main table {
+    font-size: 0.9rem;
+  }
+}
