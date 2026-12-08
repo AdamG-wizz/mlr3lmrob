@@ -27,6 +27,14 @@ predictions <- robust_learner$predict(regression_task)
 predictions$score(mlr3::msr("regr.mse"))
 ```
 
+## Documentation
+
+The package documentation is available online:
+
+- [Documentation website](https://mlr3lmrob.netlify.app/)
+- [Learner reference](https://mlr3lmrob.netlify.app/reference/LearnerRegrLmrob.html)
+- [Benchmark results](https://mlr3lmrob.netlify.app/articles/benchmark.html)
+
 ## Related Work
 
 - [mlr3](https://mlr3.mlr-org.com/) — Machine learning
