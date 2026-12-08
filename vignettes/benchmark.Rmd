@@ -334,6 +334,132 @@ Robust regression is competitive, but no method is guaranteed to
 outperform the others on every dataset. The numerical comparisons are
 specific to these datasets and cross-validation splits.
 
+## Automatic Hyperparameter Tuning
+
+The robust regression learner exposes `tuning_psi`, which controls
+the tuning constant of the bisquare psi function.
+
+Unlike `max_it`, which controls the maximum number of IRWLS iterations,
+`tuning_psi` influences how the model handles outlying observations.
+
+We use `mlr3tuning::auto_tuner()` to optimize this parameter through
+three-fold cross-validation.
+
+### Synthetic dataset with outliers
+
+The experiment uses 240 observations and two numeric predictors.
+Twelve observations receive an additional response shift to simulate
+outliers.
+
+```{r tuning-data, echo=TRUE}
+set.seed(123)
+
+n <- 240L
+
+x1 <- rnorm(n)
+x2 <- rnorm(n)
+y <- 2 + 3 * x1 - 2 * x2 + rnorm(n, sd = 0.5)
+
+outlier_rows <- sample.int(n, 12L)
+y[outlier_rows] <- y[outlier_rows] + 15
+
+tuning_data <- data.frame(
+  y = y,
+  x1 = x1,
+  x2 = x2
+)
+
+tuning_task <- mlr3::as_task_regr(
+  tuning_data,
+  target = "y",
+  id = "synthetic_robust"
+)
+```
+
+### Automatic tuning with cross-validation
+
+We search over ten randomly sampled values of `tuning_psi`
+between 4.0 and 6.0. The optimization criterion is mean squared
+error (MSE), which should be minimized.
+
+```{r tuning-model, echo=TRUE}
+tuning_space <- paradox::ps(
+  tuning_psi = paradox::p_dbl(
+    lower = 4.0,
+    upper = 6.0
+  )
+)
+
+auto_tuned_learner <- mlr3tuning::auto_tuner(
+  tuner = mlr3tuning::tnr("random_search"),
+  learner = LearnerRegrLmrob$new(),
+  resampling = mlr3::rsmp("cv", folds = 3),
+  measure = mlr3::msr("regr.mse"),
+  search_space = tuning_space,
+  terminator = mlr3tuning::trm(
+    "evals",
+    n_evals = 10
+  )
+)
+
+auto_tuned_learner$train(tuning_task)
+
+tuning_results <- auto_tuned_learner$archive$data[
+  ,
+  c("tuning_psi", "regr.mse"),
+  with = FALSE
+]
+
+best_result <- auto_tuned_learner$tuning_result
+
+knitr::kable(
+  tuning_results,
+  digits = 5,
+  align = c("c", "c"),
+  caption = "Cross-validation results for tuning_psi"
+)
+```
+
+### Hyperparameter optimization results
+
+```{r tuning-plot, fig.width=9, fig.height=5, out.width="100%", fig.cap="Figure 4. Mean cross-validation MSE for ten tuning_psi configurations."}
+tuning_plot <- ggplot2::ggplot(
+  tuning_results,
+  ggplot2::aes(x = tuning_psi, y = regr.mse)
+) +
+  ggplot2::geom_point(size = 3, color = "#2563eb") +
+  ggplot2::geom_vline(
+    xintercept = best_result$tuning_psi,
+    linetype = "dashed",
+    color = "#dc2626"
+  ) +
+  ggplot2::labs(
+    x = "tuning_psi",
+    y = "Mean cross-validation MSE"
+  ) +
+  ggplot2::theme_minimal(base_size = 13)
+
+print(tuning_plot)
+```
+
+### Interpretation
+
+The lowest cross-validation MSE was
+**`r sprintf("%.5f", best_result$regr.mse)`**,
+obtained with `tuning_psi =
+r sprintf("%.6f", best_result$tuning_psi)`.
+
+The final robust regression model was refitted using the selected
+hyperparameter.
+
+This experiment demonstrates that the robustness tuning constant
+can be selected automatically instead of relying exclusively on
+a fixed default.
+
+The selected value is specific to the dataset, search range,
+random seed, and cross-validation procedure. It is not a
+universally optimal value.
+
 ## Reproducibility
 
 This vignette is generated from `vignettes/benchmark.Rmd`. The complete
