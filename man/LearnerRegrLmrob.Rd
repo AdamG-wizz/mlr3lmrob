@@ -9,6 +9,15 @@ Fits a robust linear regression model using MM-estimation.
 \details{
 Regression learner using \code{\link[robustbase:lmrob]{robustbase::lmrob()}}.
 }
+\section{Initial parameter values}{
+
+\itemize{
+\item \code{max_it}: 50, maximum number of IRWLS iterations.
+\item \code{tuning_psi}: 4.685061, tuning constant for the bisquare
+psi function.
+}
+}
+
 \examples{
 task <- mlr3::tsk("mtcars")
 learner <- LearnerRegrLmrob$new()
